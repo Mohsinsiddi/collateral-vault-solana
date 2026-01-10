@@ -23,126 +23,132 @@ Secure, non-custodial management of user collateral (USDT) featuring:
 
 ### 1. Docker (Required)
 
-Check if Docker is installed:
-
+Check if installed:
 ```bash
-docker --version
+docker --version        # Need >= 20.0.0
 docker-compose --version
 ```
 
-**If not installed:**
+**Install Docker:**
 
-<details>
-<summary>🍎 macOS</summary>
-
-```bash
-# Download Docker Desktop from:
-# https://www.docker.com/products/docker-desktop/
-
-# Or using Homebrew:
-brew install --cask docker
-
-# Start Docker Desktop app after installation
-```
-
-</details>
-
-<details>
-<summary>🐧 Ubuntu/Debian</summary>
-
-```bash
-# Update packages
-sudo apt-get update
-
-# Install Docker
-sudo apt-get install -y docker.io docker-compose
-
-# Add user to docker group (logout/login required after)
-sudo usermod -aG docker $USER
-
-# Start Docker
-sudo systemctl start docker
-sudo systemctl enable docker
-```
-
-</details>
+| OS | Command |
+|----|---------|
+| macOS | `brew install --cask docker` then start Docker Desktop |
+| Ubuntu | `sudo apt-get install -y docker.io docker-compose && sudo usermod -aG docker $USER` |
 
 ---
 
 ### 2. Solana Development Tools (Required)
 
-Install Rust, Solana CLI, Anchor CLI, and Node.js with one command:
+**One command installs everything** (Rust, Solana CLI, Anchor CLI, Node.js):
 
 ```bash
 curl --proto '=https' --tlsv1.2 -sSfL https://solana-install.solana.workers.dev | bash
 ```
 
-**Expected output:**
-
+Expected output:
 ```
 Installed Versions:
-
-Rust: rustc 1.91.1 (ed61e7d7e 2025-11-07)
-Solana CLI: solana-cli 3.0.10 (src:96c3a851; feat:3604001754, client:Agave)
+Rust: rustc 1.91.1
+Solana CLI: solana-cli 3.0.10
 Anchor CLI: anchor-cli 0.32.1
-Surfpool CLI: surfpool 0.12.0
 Node.js: v24.10.0
-Yarn: 1.22.1
 ```
 
-Verify installation:
+---
+
+### 3. jq - JSON Parser (Required)
 
 ```bash
-solana --version
-anchor --version
+# macOS
+brew install jq
+
+# Ubuntu
+sudo apt-get install -y jq
 ```
 
-Configure for localhost:
+---
+
+### 4. Solana Wallet Setup (Required)
 
 ```bash
+# Set to localhost
 solana config set --url localhost
+
+# Create keypair (if you don't have one)
+solana-keygen new
+
+# Verify
+solana config get
+solana address
 ```
+
+---
+
+### 5. Sync Program IDs (Required - First Time Only)
+
+```bash
+# Sync program ID across all files
+anchor keys sync
+
+# Rebuild with synced ID
+anchor build
+```
+
+---
+
+## ✅ Pre-flight Check
+
+**Run this first to verify your machine is ready:**
+
+```bash
+chmod +x scripts/check.sh
+./scripts/check.sh
+```
+
+This checks:
+- ✅ Docker installed & running
+- ✅ Solana CLI version (>= 1.18.0)
+- ✅ Anchor CLI version (>= 0.29.0)
+- ✅ Rust/Cargo installed (>= 1.70.0)
+- ✅ jq installed
+- ✅ Solana config (localhost)
+- ✅ Keypair exists
+- ✅ Program built (`anchor build`)
+- ✅ Program IDs synced (`anchor keys sync`)
+- ✅ Docker files exist
+- ✅ Scripts executable
 
 ---
 
 ## 🚀 Quick Start
 
-### Step 1: Clone Repository
+### Step 1: Clone & Check
 
 ```bash
 git clone <repo-url>
 cd collateral-vault
+
+# Verify machine is ready
+./scripts/check.sh
 ```
 
-### Step 2: Start Solana Validator
-
-Open **Terminal 1**:
+### Step 2: Start Validator (Terminal 1)
 
 ```bash
 solana-test-validator
 ```
 
-Wait until you see:
+Wait for:
 ```
-JSON RPC URL: http://127.0.0.1:8899   ← Validator is ready!
+JSON RPC URL: http://127.0.0.1:8899   ← Ready!
 ```
 
-> ⚠️ Keep this terminal running!
-
-### Step 3: Start Services
-
-Open **Terminal 2**:
+### Step 3: Start Services (Terminal 2)
 
 ```bash
 ./scripts/start.sh
 ```
-
-The start script will:
-1. ✅ Check validator is running
-2. ✅ Build & deploy program (if needed)
-3. ✅ Start PostgreSQL (Docker)
-4. ✅ Start Backend API (Docker)
-5. ✅ Wait for services to be ready
 
 ### Step 4: Run Tests
 
@@ -178,22 +184,20 @@ Expected output:
 ## 🛑 Stop Services
 
 ```bash
-# Stop Docker services
-./scripts/stop.sh
-
-# Stop validator: Press Ctrl+C in Terminal 1
+./scripts/stop.sh        # Stop Docker
+# Ctrl+C in Terminal 1   # Stop validator
 ```
 
 ---
 
 ## 📡 Services
 
-| Service | URL | Description |
-|---------|-----|-------------|
-| **Validator** | http://localhost:8899 | Solana test validator |
-| **Backend API** | http://localhost:8080 | REST API |
-| **WebSocket** | ws://localhost:8080/ws | Real-time updates |
-| **PostgreSQL** | localhost:5432 | Database |
+| Service | URL |
+|---------|-----|
+| Validator | http://localhost:8899 |
+| Backend API | http://localhost:8080 |
+| WebSocket | ws://localhost:8080/ws |
+| PostgreSQL | localhost:5432 |
 
 ---
 
@@ -205,33 +209,23 @@ Expected output:
 ├─────────────────────────────────────────────────────────────┤
 │                                                             │
 │   ┌─────────────────────────────────────┐                  │
-│   │      solana-test-validator          │  ← Runs locally  │
+│   │      solana-test-validator          │  ← Local         │
 │   │           :8899                     │                  │
 │   └──────────────────┬──────────────────┘                  │
 │                      │                                      │
 │   ═══════════════════╪════════════════════ Docker ═══════  │
 │                      │                                      │
 │   ┌──────────────────▼──────────────────┐                  │
-│   │         Backend API                 │                  │
-│   │           :8080                     │                  │
-│   │                                     │                  │
-│   │  ┌─────────────┐ ┌──────────────┐  │                  │
-│   │  │VaultManager │ │BalanceTracker│  │                  │
-│   │  └─────────────┘ └──────────────┘  │                  │
-│   │  ┌─────────────┐ ┌──────────────┐  │                  │
-│   │  │ CPIManager  │ │ VaultMonitor │  │                  │
-│   │  └─────────────┘ └──────────────┘  │                  │
+│   │         Backend API :8080           │                  │
+│   │  ┌─────────────┐ ┌──────────────┐   │                  │
+│   │  │VaultManager │ │BalanceTracker│   │                  │
+│   │  │ CPIManager  │ │ VaultMonitor │   │                  │
+│   │  └─────────────┘ └──────────────┘   │                  │
 │   └──────────────────┬──────────────────┘                  │
 │                      │                                      │
 │   ┌──────────────────▼──────────────────┐                  │
-│   │         PostgreSQL                  │                  │
-│   │           :5432                     │                  │
-│   │                                     │                  │
-│   │  Tables: vaults, transactions,      │                  │
-│   │  balance_snapshots, audit_logs,     │                  │
-│   │  reconciliation_logs, config        │                  │
+│   │       PostgreSQL :5432              │                  │
 │   └─────────────────────────────────────┘                  │
-│                                                             │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -256,144 +250,67 @@ collateral-vault/
 │       ├── services/            # Business logic
 │       └── websocket/           # Real-time updates
 ├── migrations/                   # SQL migrations
-├── tests/                        # Anchor tests
-├── scripts/                      # Helper scripts
-│   ├── start.sh                 # Start all services
+├── tests/                        # Anchor tests (27 tests)
+├── scripts/
+│   ├── check.sh                 # Pre-flight check
+│   ├── start.sh                 # Start services
 │   ├── stop.sh                  # Stop services
-│   └── test-api.sh              # Run API tests
-├── docker-compose.yml           # Docker config
-└── Dockerfile.backend           # Backend container
+│   └── test-api.sh              # API tests
+├── docker-compose.yml
+└── Dockerfile.backend
 ```
 
 ---
 
-## 📚 API Documentation
+## 📚 Documentation
 
-See [Backend API Documentation](./backend/docs/API.md) for complete endpoint details.
+- [Backend API Documentation](./backend/docs/API.md)
 
-### Quick Reference
+### API Quick Reference
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/health` | Health check |
-| GET | `/vault/balance/:user` | Get vault balance |
+| GET | `/vault/balance/:user` | Get balance |
 | GET | `/vault/transactions/:user` | Transaction history |
 | GET | `/vault/tvl` | Total Value Locked |
-| POST | `/vault/lock` | Lock collateral (CPI) |
-| POST | `/vault/unlock` | Unlock collateral (CPI) |
+| POST | `/vault/lock` | Lock collateral |
+| POST | `/vault/unlock` | Unlock collateral |
 | POST | `/vault/transfer` | Transfer between vaults |
-| WS | `/ws` | WebSocket real-time updates |
+| WS | `/ws` | Real-time updates |
 
 ---
 
 ## 🔧 Useful Commands
 
 ```bash
-# View all logs
-docker-compose logs -f
+# Pre-flight check
+./scripts/check.sh
 
-# View backend logs only
+# View logs
 docker-compose logs -f backend
 
 # Restart backend
 docker-compose restart backend
 
-# Clean everything and start fresh
+# Clean restart
 ./scripts/stop.sh
 docker-compose down -v
 rm -rf test-ledger
-solana-test-validator  # Terminal 1
-./scripts/start.sh     # Terminal 2
-```
-
----
-
-## 🧪 Manual API Testing
-
-```bash
-# Health check
-curl http://localhost:8080/api/health | jq
-
-# Get TVL
-curl http://localhost:8080/vault/tvl | jq
-
-# Get all vaults
-curl http://localhost:8080/api/vaults | jq
+# Then start fresh
 ```
 
 ---
 
 ## 🐛 Troubleshooting
 
-<details>
-<summary>❌ "Validator not running" error</summary>
-
-Make sure validator is running in Terminal 1:
-```bash
-solana-test-validator
-```
-
-Check it's accessible:
-```bash
-curl http://localhost:8899/health
-# Should return: ok
-```
-
-</details>
-
-<details>
-<summary>❌ Docker permission denied</summary>
-
-Add user to docker group:
-```bash
-sudo usermod -aG docker $USER
-```
-Then logout and login again.
-
-</details>
-
-<details>
-<summary>❌ Port already in use</summary>
-
-Stop existing services:
-```bash
-docker-compose down
-lsof -i :8080  # Find process using port
-kill -9 <PID>  # Kill it
-```
-
-</details>
-
-<details>
-<summary>❌ solana/anchor command not found</summary>
-
-Re-run the installer:
-```bash
-curl --proto '=https' --tlsv1.2 -sSfL https://solana-install.solana.workers.dev | bash
-```
-
-Then restart your terminal or run:
-```bash
-source ~/.bashrc  # or source ~/.zshrc for macOS
-```
-
-</details>
-
-<details>
-<summary>❌ Program deployment fails</summary>
-
-Reset validator and redeploy:
-```bash
-# Stop validator (Ctrl+C)
-rm -rf test-ledger
-solana-test-validator  # Start fresh
-
-# In another terminal:
-anchor build
-anchor deploy
-```
-
-</details>
+| Error | Solution |
+|-------|----------|
+| "Validator not running" | Run `solana-test-validator` in Terminal 1 |
+| "Docker permission denied" | Run `sudo usermod -aG docker $USER` then logout/login |
+| "Port in use" | Run `docker-compose down` and `lsof -i :8080` |
+| "Command not found" | Re-run installer (see Prerequisites) |
+| "Program ID mismatch" | Run `anchor keys sync && anchor build` |
 
 ---
 
