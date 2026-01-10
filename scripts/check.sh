@@ -272,10 +272,27 @@ elif [ -f "programs/collateral-vault/src/lib.rs" ]; then
 fi
 
 # ============================================
-# 12. Docker Files Check
+# 12. WebSocket Tools (Optional)
 # ============================================
 echo ""
-echo "12. Checking Docker Files..."
+echo "12. Checking WebSocket Tools (optional)..."
+
+if command -v websocat &> /dev/null; then
+    WEBSOCAT_VERSION=$(websocat --version 2>/dev/null | head -1)
+    check_pass "websocat installed ($WEBSOCAT_VERSION)"
+elif command -v wscat &> /dev/null; then
+    check_pass "wscat installed"
+else
+    check_warn "No WebSocket client (websocat/wscat) - install for WS testing"
+    echo "         macOS: brew install websocat"
+    echo "         Ubuntu: sudo apt-get install websocat"
+fi
+
+# ============================================
+# 13. Docker Files Check
+# ============================================
+echo ""
+echo "13. Checking Docker Files..."
 
 if [ -f "Dockerfile.backend" ]; then
     check_pass "Dockerfile.backend exists"
@@ -297,12 +314,12 @@ else
 fi
 
 # ============================================
-# 13. Scripts Check
+# 14. Scripts Check
 # ============================================
 echo ""
-echo "13. Checking Scripts..."
+echo "14. Checking Scripts..."
 
-for script in scripts/start.sh scripts/stop.sh scripts/test-api.sh; do
+for script in scripts/check.sh scripts/start.sh scripts/stop.sh scripts/test-api.sh; do
     if [ -f "$script" ]; then
         if [ -x "$script" ]; then
             check_pass "$script (executable)"

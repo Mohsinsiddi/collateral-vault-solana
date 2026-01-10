@@ -281,6 +281,73 @@ collateral-vault/
 
 ---
 
+## 🔌 WebSocket Testing
+
+### Option 1: Using websocat (Recommended)
+
+```bash
+# Install websocat
+# macOS
+brew install websocat
+
+# Ubuntu
+sudo apt-get install -y websocat
+# OR download from: https://github.com/vi/websocat/releases
+```
+
+**Connect to WebSocket:**
+
+```bash
+websocat ws://localhost:8080/ws
+```
+
+You'll see real-time updates:
+```json
+{"type":"balance_update","data":{"owner":"9F3K...","total_balance":75000000}}
+{"type":"transaction","data":{"tx_type":"deposit","amount":100000000}}
+{"type":"tvl_update","data":{"total_tvl":75000000,"vault_count":1}}
+```
+
+### Option 2: Using wscat (Node.js)
+
+```bash
+# Install
+npm install -g wscat
+
+# Connect
+wscat -c ws://localhost:8080/ws
+```
+
+### Option 3: Browser Console
+
+Open browser DevTools (F12) → Console:
+
+```javascript
+const ws = new WebSocket('ws://localhost:8080/ws');
+ws.onmessage = (e) => console.log(JSON.parse(e.data));
+ws.onopen = () => console.log('Connected!');
+```
+
+### Option 4: Open Multiple Terminals (macOS)
+
+```bash
+# Terminal 1: Validator
+solana-test-validator
+
+# Terminal 2: Services
+./scripts/start.sh
+
+# Terminal 3: WebSocket listener
+websocat ws://localhost:8080/ws
+
+# Terminal 4: Run tests (watch Terminal 3 for updates)
+./scripts/test-api.sh
+```
+
+**Quick macOS tip:** Use `Cmd + T` to open new tab in Terminal, or `Cmd + N` for new window.
+
+---
+
 ## 🔧 Useful Commands
 
 ```bash
