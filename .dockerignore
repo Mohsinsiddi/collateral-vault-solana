@@ -1,0 +1,8 @@
+.git
+target/
+node_modules/
+test-ledger/
+.anchor/
+keys/
+*.log
+.DS_Store
