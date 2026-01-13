@@ -29,7 +29,6 @@ check_warn() {
 }
 
 version_gte() {
-    # Returns 0 if $1 >= $2
     [ "$(printf '%s\n' "$2" "$1" | sort -V | head -n1)" = "$2" ]
 }
 
@@ -77,10 +76,61 @@ else
 fi
 
 # ============================================
-# 3. Solana CLI
+# 3. Docker Container Conflicts
 # ============================================
 echo ""
-echo "3. Checking Solana CLI..."
+echo "3. Checking for Container Conflicts..."
+
+POSTGRES_CONFLICT=$(docker ps -a --filter "name=vault-postgres" --format "{{.ID}}" 2>/dev/null)
+BACKEND_CONFLICT=$(docker ps -a --filter "name=vault-backend" --format "{{.ID}}" 2>/dev/null)
+
+if [ -n "$POSTGRES_CONFLICT" ]; then
+    check_warn "Existing vault-postgres container found (ID: ${POSTGRES_CONFLICT:0:12})"
+    echo "         Run: docker rm -f vault-postgres"
+elif [ -n "$BACKEND_CONFLICT" ]; then
+    check_warn "Existing vault-backend container found (ID: ${BACKEND_CONFLICT:0:12})"
+    echo "         Run: docker rm -f vault-backend"
+else
+    check_pass "No conflicting containers"
+fi
+
+# Check for port conflicts
+if lsof -i :5432 &> /dev/null; then
+    PORT_5432_PROC=$(lsof -i :5432 | grep LISTEN | head -1 | awk '{print $1}')
+    if [ "$PORT_5432_PROC" != "com.docke" ] && [ "$PORT_5432_PROC" != "docker" ]; then
+        check_warn "Port 5432 in use by $PORT_5432_PROC (needed for PostgreSQL)"
+        echo "         Run: lsof -i :5432 to see details"
+    else
+        check_pass "Port 5432 available (Docker)"
+    fi
+else
+    check_pass "Port 5432 available"
+fi
+
+if lsof -i :8080 &> /dev/null; then
+    PORT_8080_PROC=$(lsof -i :8080 | grep LISTEN | head -1 | awk '{print $1}')
+    if [ "$PORT_8080_PROC" != "com.docke" ] && [ "$PORT_8080_PROC" != "docker" ]; then
+        check_warn "Port 8080 in use by $PORT_8080_PROC (needed for Backend)"
+        echo "         Run: lsof -i :8080 to see details"
+    else
+        check_pass "Port 8080 available (Docker)"
+    fi
+else
+    check_pass "Port 8080 available"
+fi
+
+if lsof -i :8899 &> /dev/null; then
+    check_warn "Port 8899 in use (needed for Solana validator)"
+    echo "         Stop existing validator or run: lsof -i :8899"
+else
+    check_pass "Port 8899 available"
+fi
+
+# ============================================
+# 4. Solana CLI
+# ============================================
+echo ""
+echo "4. Checking Solana CLI..."
 
 if command -v solana &> /dev/null; then
     SOLANA_VERSION=$(solana --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
@@ -97,10 +147,10 @@ else
 fi
 
 # ============================================
-# 4. Anchor CLI
+# 5. Anchor CLI
 # ============================================
 echo ""
-echo "4. Checking Anchor CLI..."
+echo "5. Checking Anchor CLI..."
 
 if command -v anchor &> /dev/null; then
     ANCHOR_VERSION=$(anchor --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
@@ -117,10 +167,10 @@ else
 fi
 
 # ============================================
-# 5. Rust/Cargo
+# 6. Rust/Cargo
 # ============================================
 echo ""
-echo "5. Checking Rust/Cargo..."
+echo "6. Checking Rust/Cargo..."
 
 if command -v rustc &> /dev/null; then
     RUST_VERSION=$(rustc --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
@@ -144,10 +194,10 @@ else
 fi
 
 # ============================================
-# 6. Node.js
+# 7. Node.js
 # ============================================
 echo ""
-echo "6. Checking Node.js..."
+echo "7. Checking Node.js..."
 
 if command -v node &> /dev/null; then
     NODE_VERSION=$(node --version | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
@@ -161,10 +211,10 @@ else
 fi
 
 # ============================================
-# 7. jq (JSON parser)
+# 8. jq (JSON parser)
 # ============================================
 echo ""
-echo "7. Checking jq..."
+echo "8. Checking jq..."
 
 if command -v jq &> /dev/null; then
     JQ_VERSION=$(jq --version | grep -oE '[0-9]+\.[0-9]+' | head -1)
@@ -178,10 +228,10 @@ else
 fi
 
 # ============================================
-# 8. Solana Config
+# 9. Solana Config
 # ============================================
 echo ""
-echo "8. Checking Solana Configuration..."
+echo "9. Checking Solana Configuration..."
 
 if command -v solana &> /dev/null; then
     SOLANA_URL=$(solana config get | grep "RPC URL" | awk '{print $3}')
@@ -204,10 +254,10 @@ if command -v solana &> /dev/null; then
 fi
 
 # ============================================
-# 9. Anchor Build Check
+# 10. Anchor Build Check
 # ============================================
 echo ""
-echo "9. Checking Anchor Build..."
+echo "10. Checking Anchor Build..."
 
 if [ -f "target/deploy/collateral_vault.so" ]; then
     SO_SIZE=$(ls -lh target/deploy/collateral_vault.so | awk '{print $5}')
@@ -226,10 +276,10 @@ else
 fi
 
 # ============================================
-# 10. Anchor.toml Sync Check
+# 11. Anchor.toml Sync Check
 # ============================================
 echo ""
-echo "10. Checking Anchor.toml Program ID Sync..."
+echo "11. Checking Anchor.toml Program ID Sync..."
 
 if [ -f "Anchor.toml" ] && [ -f "target/deploy/collateral_vault-keypair.json" ]; then
     KEYPAIR_PROGRAM_ID=$(solana-keygen pubkey target/deploy/collateral_vault-keypair.json 2>/dev/null)
@@ -249,10 +299,10 @@ elif [ -f "Anchor.toml" ]; then
 fi
 
 # ============================================
-# 11. lib.rs declare_id Check
+# 12. lib.rs declare_id Check
 # ============================================
 echo ""
-echo "11. Checking lib.rs declare_id..."
+echo "12. Checking lib.rs declare_id..."
 
 if [ -f "programs/collateral-vault/src/lib.rs" ] && [ -f "target/deploy/collateral_vault-keypair.json" ]; then
     KEYPAIR_PROGRAM_ID=$(solana-keygen pubkey target/deploy/collateral_vault-keypair.json 2>/dev/null)
@@ -272,10 +322,10 @@ elif [ -f "programs/collateral-vault/src/lib.rs" ]; then
 fi
 
 # ============================================
-# 12. WebSocket Tools (Optional)
+# 13. WebSocket Tools (Optional)
 # ============================================
 echo ""
-echo "12. Checking WebSocket Tools (optional)..."
+echo "13. Checking WebSocket Tools (optional)..."
 
 if command -v websocat &> /dev/null; then
     WEBSOCAT_VERSION=$(websocat --version 2>/dev/null | head -1)
@@ -289,10 +339,10 @@ else
 fi
 
 # ============================================
-# 13. Docker Files Check
+# 14. Docker Files Check
 # ============================================
 echo ""
-echo "13. Checking Docker Files..."
+echo "14. Checking Docker Files..."
 
 if [ -f "Dockerfile.backend" ]; then
     check_pass "Dockerfile.backend exists"
@@ -314,12 +364,12 @@ else
 fi
 
 # ============================================
-# 14. Scripts Check
+# 15. Scripts Check
 # ============================================
 echo ""
-echo "14. Checking Scripts..."
+echo "15. Checking Scripts..."
 
-for script in scripts/check.sh scripts/start.sh scripts/stop.sh scripts/test-api.sh; do
+for script in scripts/check.sh scripts/start.sh scripts/stop.sh scripts/test-api.sh scripts/clean.sh; do
     if [ -f "$script" ]; then
         if [ -x "$script" ]; then
             check_pass "$script (executable)"
@@ -327,7 +377,11 @@ for script in scripts/check.sh scripts/start.sh scripts/stop.sh scripts/test-api
             check_warn "$script (not executable - run: chmod +x $script)"
         fi
     else
-        check_fail "$script missing"
+        if [ "$script" == "scripts/clean.sh" ]; then
+            check_warn "$script missing (optional)"
+        else
+            check_fail "$script missing"
+        fi
     fi
 done
 
@@ -347,12 +401,15 @@ if [ $ERRORS -eq 0 ] && [ $WARNINGS -eq 0 ]; then
     echo "    Terminal 1: solana-test-validator"
     echo "    Terminal 2: ./scripts/start.sh"
     echo "    Terminal 2: ./scripts/test-api.sh"
+    echo "    Browser:    http://localhost:8080"
 elif [ $ERRORS -eq 0 ]; then
     echo -e "  ${YELLOW}⚠️  $WARNINGS warning(s) - should still work${NC}"
     echo ""
     echo "  Next steps:"
     echo "    Terminal 1: solana-test-validator"
     echo "    Terminal 2: ./scripts/start.sh"
+    echo "    Terminal 2: ./scripts/test-api.sh"
+    echo "    Browser:    http://localhost:8080"
 else
     echo -e "  ${RED}❌ $ERRORS error(s), $WARNINGS warning(s)${NC}"
     echo ""

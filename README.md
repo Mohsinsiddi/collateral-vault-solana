@@ -15,6 +15,7 @@ Secure, non-custodial management of user collateral (USDT) featuring:
 | **Smart Contract** | Anchor program with 9 instructions, 27 tests |
 | **Backend API** | Rust/Actix-web REST API + WebSocket |
 | **Database** | PostgreSQL with 6 tables |
+| **Dashboard** | Web UI at http://localhost:8080 |
 | **Services** | VaultManager, BalanceTracker, CPIManager, VaultMonitor |
 
 ---
@@ -46,15 +47,6 @@ docker-compose --version
 curl --proto '=https' --tlsv1.2 -sSfL https://solana-install.solana.workers.dev | bash
 ```
 
-Expected output:
-```
-Installed Versions:
-Rust: rustc 1.91.1
-Solana CLI: solana-cli 3.0.10
-Anchor CLI: anchor-cli 0.32.1
-Node.js: v24.10.0
-```
-
 ---
 
 ### 3. jq - JSON Parser (Required)
@@ -72,68 +64,80 @@ sudo apt-get install -y jq
 ### 4. Solana Wallet Setup (Required)
 
 ```bash
-# Set to localhost
 solana config set --url localhost
-
-# Create keypair (if you don't have one)
-solana-keygen new
-
-# Verify
-solana config get
-solana address
+solana-keygen new        # If you don't have one
+solana address           # Verify
 ```
 
 ---
 
-### 5. Sync Program IDs (Required - First Time Only)
+### 5. Sync Program IDs (First Time Only)
 
 ```bash
-# Sync program ID across all files
 anchor keys sync
-
-# Rebuild with synced ID
 anchor build
+```
+
+---
+
+## ⚠️ Important: Clean Before Starting
+
+**If you have existing Docker containers, clean them first:**
+
+```bash
+# Option 1: Use clean script
+./scripts/clean.sh
+
+# Option 2: Manual cleanup
+docker rm -f vault-postgres vault-backend 2>/dev/null
+docker volume rm collateral-vault_postgres-data 2>/dev/null
+rm -rf test-ledger
 ```
 
 ---
 
 ## ✅ Pre-flight Check
 
-**Run this first to verify your machine is ready:**
+**Run this to verify your machine is ready:**
 
 ```bash
-chmod +x scripts/check.sh
+chmod +x scripts/*.sh
 ./scripts/check.sh
 ```
 
 This checks:
 - ✅ Docker installed & running
+- ✅ No conflicting containers
+- ✅ Ports available (5432, 8080, 8899)
 - ✅ Solana CLI version (>= 1.18.0)
 - ✅ Anchor CLI version (>= 0.29.0)
-- ✅ Rust/Cargo installed (>= 1.70.0)
-- ✅ jq installed
-- ✅ Solana config (localhost)
-- ✅ Keypair exists
-- ✅ Program built (`anchor build`)
-- ✅ Program IDs synced (`anchor keys sync`)
-- ✅ Docker files exist
-- ✅ Scripts executable
+- ✅ Program built & IDs synced
+- ✅ All scripts executable
 
 ---
 
 ## 🚀 Quick Start
 
-### Step 1: Clone & Check
+### Step 1: Clone & Clean
 
 ```bash
 git clone <repo-url>
 cd collateral-vault
 
-# Verify machine is ready
+# Make scripts executable
+chmod +x scripts/*.sh
+
+# Clean any existing containers
+./scripts/clean.sh
+```
+
+### Step 2: Pre-flight Check
+
+```bash
 ./scripts/check.sh
 ```
 
-### Step 2: Start Validator (Terminal 1)
+### Step 3: Start Validator (Terminal 1)
 
 ```bash
 solana-test-validator
@@ -144,39 +148,22 @@ Wait for:
 JSON RPC URL: http://127.0.0.1:8899   ← Ready!
 ```
 
-### Step 3: Start Services (Terminal 2)
+### Step 4: Start Services (Terminal 2)
 
 ```bash
 ./scripts/start.sh
 ```
 
-### Step 4: Run Tests
+### Step 5: Run Tests
 
 ```bash
 ./scripts/test-api.sh
 ```
 
-Expected output:
-```
-==============================================
-  Collateral Vault API Tests
-==============================================
+### Step 6: Open Dashboard
 
-1. Health Check           ✅
-2. Airdrop SOL            ✅
-3. Create USDT Mint       ✅
-4. Mint Tokens            ✅
-5. Initialize Vault       ✅
-6. Deposit 100 USDT       ✅
-7. Lock 50 USDT (CPI)     ✅
-8. Unlock 25 USDT (CPI)   ✅
-9. Withdraw 25 USDT       ✅
-10. TVL                   ✅
-11. All Vaults            ✅
-
-==============================================
-  All Tests Complete!
-==============================================
+```bash
+open http://localhost:8080
 ```
 
 ---
@@ -190,14 +177,42 @@ Expected output:
 
 ---
 
+## 🧹 Full Reset
+
+If something goes wrong, clean everything:
+
+```bash
+./scripts/clean.sh       # Removes containers, volumes, ledger
+```
+
+Then start fresh from Step 3.
+
+---
+
 ## 📡 Services
 
 | Service | URL |
 |---------|-----|
-| Validator | http://localhost:8899 |
-| Backend API | http://localhost:8080 |
+| **Dashboard** | http://localhost:8080 |
+| Backend API | http://localhost:8080/api |
 | WebSocket | ws://localhost:8080/ws |
+| Validator | http://localhost:8899 |
 | PostgreSQL | localhost:5432 |
+
+---
+
+## 🖥️ Dashboard Features
+
+Visit **http://localhost:8080** to see:
+
+| Feature | Description |
+|---------|-------------|
+| **Stats Overview** | TVL, Vault Count, Transactions |
+| **Status Indicators** | Solana ✅, Database ✅, WebSocket ✅ |
+| **Search by Address** | Enter wallet address → see balance + transactions |
+| **All Vaults Table** | All vaults stored in database |
+| **WebSocket Feed** | Real-time updates as transactions happen |
+| **API Test Buttons** | Test any endpoint directly from UI |
 
 ---
 
@@ -217,6 +232,9 @@ Expected output:
 │                      │                                      │
 │   ┌──────────────────▼──────────────────┐                  │
 │   │         Backend API :8080           │                  │
+│   │     ┌──────────────────────┐        │                  │
+│   │     │   Dashboard (HTML)   │        │                  │
+│   │     └──────────────────────┘        │                  │
 │   │  ┌─────────────┐ ┌──────────────┐   │                  │
 │   │  │VaultManager │ │BalanceTracker│   │                  │
 │   │  │ CPIManager  │ │ VaultMonitor │   │                  │
@@ -225,6 +243,10 @@ Expected output:
 │                      │                                      │
 │   ┌──────────────────▼──────────────────┐                  │
 │   │       PostgreSQL :5432              │                  │
+│   │  ┌────────────────────────────────┐ │                  │
+│   │  │ vaults | transactions | audit  │ │                  │
+│   │  │ snapshots | reconciliation     │ │                  │
+│   │  └────────────────────────────────┘ │                  │
 │   └─────────────────────────────────────┘                  │
 └─────────────────────────────────────────────────────────────┘
 ```
@@ -244,7 +266,7 @@ collateral-vault/
 ├── backend/                      # Rust backend
 │   └── src/
 │       ├── main.rs              # Server entry
-│       ├── api/                 # REST endpoints
+│       ├── api/                 # REST endpoints + Dashboard
 │       ├── db/                  # Database layer
 │       ├── solana/              # Solana client
 │       ├── services/            # Business logic
@@ -253,6 +275,7 @@ collateral-vault/
 ├── tests/                        # Anchor tests (27 tests)
 ├── scripts/
 │   ├── check.sh                 # Pre-flight check
+│   ├── clean.sh                 # Clean containers/volumes
 │   ├── start.sh                 # Start services
 │   ├── stop.sh                  # Stop services
 │   └── test-api.sh              # API tests
@@ -262,89 +285,46 @@ collateral-vault/
 
 ---
 
-## 📚 Documentation
+## 📚 API Documentation
 
-- [Backend API Documentation](./backend/docs/API.md)
+See [backend/docs/API.md](./backend/docs/API.md) for full API documentation.
 
-### API Quick Reference
+### Quick Reference
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/` | Dashboard (HTML) |
 | GET | `/api/health` | Health check |
-| GET | `/vault/balance/:user` | Get balance |
-| GET | `/vault/transactions/:user` | Transaction history |
+| GET | `/api/vaults` | List all vaults (DB) |
+| GET | `/vault/balance/:user` | Get balance (on-chain) |
+| GET | `/vault/transactions/:user` | Transaction history (DB) |
 | GET | `/vault/tvl` | Total Value Locked |
 | POST | `/vault/lock` | Lock collateral |
 | POST | `/vault/unlock` | Unlock collateral |
-| POST | `/vault/transfer` | Transfer between vaults |
 | WS | `/ws` | Real-time updates |
 
 ---
 
 ## 🔌 WebSocket Testing
 
-### Option 1: Using websocat (Recommended)
-
-```bash
-# Install websocat
-# macOS
-brew install websocat
-
-# Ubuntu
-sudo apt-get install -y websocat
-# OR download from: https://github.com/vi/websocat/releases
-```
-
-**Connect to WebSocket:**
-
-```bash
-websocat ws://localhost:8080/ws
-```
-
-You'll see real-time updates:
-```json
-{"type":"balance_update","data":{"owner":"9F3K...","total_balance":75000000}}
-{"type":"transaction","data":{"tx_type":"deposit","amount":100000000}}
-{"type":"tvl_update","data":{"total_tvl":75000000,"vault_count":1}}
-```
-
-### Option 2: Using wscat (Node.js)
-
 ```bash
 # Install
+brew install websocat    # macOS
+# OR
 npm install -g wscat
 
 # Connect
-wscat -c ws://localhost:8080/ws
-```
-
-### Option 3: Browser Console
-
-Open browser DevTools (F12) → Console:
-
-```javascript
-const ws = new WebSocket('ws://localhost:8080/ws');
-ws.onmessage = (e) => console.log(JSON.parse(e.data));
-ws.onopen = () => console.log('Connected!');
-```
-
-### Option 4: Open Multiple Terminals (macOS)
-
-```bash
-# Terminal 1: Validator
-solana-test-validator
-
-# Terminal 2: Services
-./scripts/start.sh
-
-# Terminal 3: WebSocket listener
 websocat ws://localhost:8080/ws
-
-# Terminal 4: Run tests (watch Terminal 3 for updates)
-./scripts/test-api.sh
 ```
 
-**Quick macOS tip:** Use `Cmd + T` to open new tab in Terminal, or `Cmd + N` for new window.
+**4 Terminals Setup for Full Demo:**
+
+| Terminal | Command | Purpose |
+|----------|---------|---------|
+| **1** | `solana-test-validator` | Validator |
+| **2** | `./scripts/start.sh` | Backend + DB |
+| **3** | `websocat ws://localhost:8080/ws` | Watch WebSocket |
+| **4** | `./scripts/test-api.sh` | Run tests |
 
 ---
 
@@ -354,17 +334,20 @@ websocat ws://localhost:8080/ws
 # Pre-flight check
 ./scripts/check.sh
 
+# Clean everything
+./scripts/clean.sh
+
 # View logs
 docker-compose logs -f backend
 
 # Restart backend
 docker-compose restart backend
 
-# Clean restart
-./scripts/stop.sh
-docker-compose down -v
-rm -rf test-ledger
-# Then start fresh
+# Connect to database
+docker exec -it vault-postgres psql -U postgres -d collateral_vault
+
+# View vault data
+SELECT owner, total_balance/1000000.0 as usdt FROM vaults;
 ```
 
 ---
@@ -373,11 +356,12 @@ rm -rf test-ledger
 
 | Error | Solution |
 |-------|----------|
+| "Container name already in use" | Run `./scripts/clean.sh` |
+| "Port in use" | Run `./scripts/clean.sh` or `lsof -i :8080` |
 | "Validator not running" | Run `solana-test-validator` in Terminal 1 |
 | "Docker permission denied" | Run `sudo usermod -aG docker $USER` then logout/login |
-| "Port in use" | Run `docker-compose down` and `lsof -i :8080` |
-| "Command not found" | Re-run installer (see Prerequisites) |
 | "Program ID mismatch" | Run `anchor keys sync && anchor build` |
+| "Command not found" | Re-run installer (see Prerequisites) |
 
 ---
 

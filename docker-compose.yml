@@ -30,11 +30,16 @@ services:
     environment:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/collateral_vault
       SOLANA_RPC_URL: http://host.docker.internal:8899
-      PROGRAM_ID: ${PROGRAM_ID:-11111111111111111111111111111111}
+      # Dynamic - set by start.sh via: export PROGRAM_ID
+      PROGRAM_ID: ${PROGRAM_ID}
       HOST: 0.0.0.0
       PORT: 8080
       AUTO_INIT: "true"
       RUST_LOG: info
+      # Keypair paths inside container (mounted from ./keys)
+      ADMIN_KEYPAIR: /app/keys/admin.json
+      USER1_KEYPAIR: /app/keys/user1.json
+      USER2_KEYPAIR: /app/keys/user2.json
     volumes:
       - ./keys:/app/keys
     extra_hosts:
