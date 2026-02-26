@@ -33,7 +33,7 @@ async fn main() -> std::io::Result<()> {
 
     info!("========================================");
     info!("  Collateral Vault Backend");
-    info!("  GoQuant Perpetual Futures DEX");
+    info!("  Perpetual Futures DEX");
     info!("========================================");
 
     let config = Config::from_env();

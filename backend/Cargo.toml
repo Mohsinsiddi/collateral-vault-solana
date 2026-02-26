@@ -2,7 +2,7 @@
 name = "collateral-vault-backend"
 version = "0.1.0"
 edition = "2021"
-description = "Collateral Vault Management System for GoQuant Perpetual Futures DEX"
+description = "Collateral Vault Management System for a Perpetual Futures DEX"
 
 [dependencies]
 # Web framework

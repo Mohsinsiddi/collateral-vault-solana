@@ -367,7 +367,7 @@ SELECT owner, total_balance/1000000.0 as usdt FROM vaults;
 
 ## 📄 License
 
-Private - GoQuant Technical Assignment
+MIT
 
 ---
 

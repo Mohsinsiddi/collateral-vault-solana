@@ -1,6 +1,6 @@
 # Collateral Vault Smart Contract Documentation
 
-> Collateral Vault Management System for GoQuant Perpetual Futures DEX
+> Collateral Vault Management System for a Perpetual Futures DEX
 
 ## Table of Contents
 
@@ -881,7 +881,7 @@ programs/collateral-vault/src/
 
 ## License
 
-Confidential - GoQuant Assignment
+MIT
 
 ---
 
